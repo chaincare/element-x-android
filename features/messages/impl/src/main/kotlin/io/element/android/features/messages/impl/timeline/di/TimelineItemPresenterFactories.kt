@@ -25,6 +25,8 @@ import dagger.multibindings.Multibinds
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.di.SingleIn
+import io.element.android.libraries.matrix.api.core.EventId
 import javax.inject.Inject
 
 /**
@@ -50,9 +52,18 @@ interface TimelineItemPresenterFactoriesModule {
  *
  * Request this type from Dagger to access the [TimelineItemPresenterFactory] map multibinding.
  */
+@SingleIn(RoomScope::class)
 data class TimelineItemPresenterFactories @Inject constructor(
     val factories: @JvmSuppressWildcards Map<Class<out TimelineItemEventContent>, TimelineItemPresenterFactory<*, *>>,
-)
+) {
+    /**
+     * Stores the presenter states for each event id.
+     *
+     * This is so TimelineItemPresenters can store their state in a place which is not
+     * affected by going in and out of the composition due to being inside a LazyColumn.
+     */
+    val presenterStates: MutableMap<EventId, Any> = mutableMapOf()
+}
 
 /**
  * Provides a [TimelineItemPresenterFactories] to the composition.
@@ -74,4 +85,21 @@ inline fun <reified C : TimelineItemEventContent, reified S : Any> TimelineItemP
         @Suppress("UNCHECKED_CAST")
         (it as TimelineItemPresenterFactory<C, S>).create(content)
     }
+}
+
+/**
+ * Remembers the presenter state for the given event id.
+ *
+ * The presenter state must be a compose-style state holder class with a no-arg constructor
+ * see: https://developer.android.com/jetpack/compose/state-hoisting#classes-as-state-owner
+ *
+ * If there's already a presenter state for the given event id, it will be returned.
+ *
+ * @param S the type of the presenter state.
+ */
+@Composable
+inline fun <reified S : Any> TimelineItemPresenterFactories.rememberPresenterState(
+    eventId: EventId?
+): S = remember(eventId) {
+    eventId?.let { presenterStates.getOrPut(eventId) { S::class.java.getConstructor().newInstance() } as S } ?: S::class.java.getConstructor().newInstance()
 }
