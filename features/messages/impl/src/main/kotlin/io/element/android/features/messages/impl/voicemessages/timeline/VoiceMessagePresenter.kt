@@ -17,12 +17,17 @@
 package io.element.android.features.messages.impl.voicemessages.timeline
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.squareup.anvil.annotations.ContributesTo
 import dagger.Binds
 import dagger.Module
@@ -40,7 +45,9 @@ import io.element.android.libraries.architecture.runUpdatingState
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.ui.utils.time.formatShort
 import io.element.android.services.analytics.api.AnalyticsService
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 @Module
@@ -55,8 +62,33 @@ interface VoiceMessagePresenterModule {
 class VoiceMessagePresenter @AssistedInject constructor(
     voiceMessagePlayerFactory: VoiceMessagePlayer.Factory,
     private val analyticsService: AnalyticsService,
+    private val scope: CoroutineScope,
     @Assisted private val content: TimelineItemVoiceContent,
 ) : Presenter<VoiceMessageState> {
+    class State {
+        init {
+            Timber.d("ABAB STATE: Created")
+        }
+
+        val play = mutableStateOf<Async<Unit>>(Async.Uninitialized)
+        var progress by mutableFloatStateOf(0f)
+
+        object SAVER : Saver<State, Float> {
+            override fun restore(value: Float): State {
+                return State().apply {
+                    progress = value
+                }
+            }
+
+            override fun SaverScope.save(value: State): Float {
+                return value.progress
+            }
+        }
+    }
+
+    init {
+        Timber.d("ABAB ${this@VoiceMessagePresenter}: Created")
+    }
 
     @AssistedFactory
     fun interface Factory : TimelineItemPresenterFactory<TimelineItemVoiceContent, VoiceMessageState> {
@@ -70,27 +102,44 @@ class VoiceMessagePresenter @AssistedInject constructor(
         body = content.body,
     )
 
+    private val state = State()
+
     @Composable
     override fun present(): VoiceMessageState {
 
-        val scope = rememberCoroutineScope()
+        DisposableEffect(Unit) {
+            Timber.d("ABAB ${this@VoiceMessagePresenter}: Composed")
+            onDispose {
+                Timber.d("ABAB ${this@VoiceMessagePresenter}: Decomposed")
+            }
+        }
 
         val playerState by player.state.collectAsState(VoiceMessagePlayer.State(isPlaying = false, isMyMedia = false, currentPosition = 0L))
-        val play = remember { mutableStateOf<Async<Unit>>(Async.Uninitialized) }
+
+        // TODO: rememberSaveable used this way rebuilds a new instance of the state object every time.
+//        val state = rememberSaveable(saver = State.SAVER) { state }
 
         val button by remember {
             derivedStateOf {
                 when {
                     content.eventId == null -> VoiceMessageState.Button.Disabled
                     playerState.isPlaying -> VoiceMessageState.Button.Pause
-                    play.value is Async.Loading -> VoiceMessageState.Button.Downloading
-                    play.value is Async.Failure -> VoiceMessageState.Button.Retry
+                    state.play.value is Async.Loading -> VoiceMessageState.Button.Downloading
+                    state.play.value is Async.Failure -> VoiceMessageState.Button.Retry
                     else -> VoiceMessageState.Button.Play
                 }
             }
         }
         val progress by remember {
-            derivedStateOf { if (playerState.isMyMedia) playerState.currentPosition / content.duration.toMillis().toFloat() else 0f }
+            derivedStateOf {
+                if (playerState.isMyMedia) {
+                    val progress = playerState.currentPosition / content.duration.toMillis().toFloat()
+                    state.progress = progress
+                    progress
+                } else {
+                    state.progress
+                }
+            }
         }
         val time by remember {
             derivedStateOf {
@@ -106,7 +155,7 @@ class VoiceMessagePresenter @AssistedInject constructor(
                         player.pause()
                     } else {
                         scope.launch {
-                            play.runUpdatingState(
+                            state.play.runUpdatingState(
                                 errorTransform = {
                                     analyticsService.trackError(
                                         VoiceMessageException.PlayMessageError("Error while trying to play voice message", it)
