@@ -33,8 +33,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.multibindings.IntoMap
 import io.element.android.features.messages.impl.timeline.di.TimelineItemEventContentKey
-import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterFactory
+import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterStates
 import io.element.android.features.messages.impl.timeline.di.rememberPresenterState
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.voicemessages.VoiceMessageException
@@ -66,7 +66,7 @@ class VoiceMessagePresenterState {
 class VoiceMessagePresenter @AssistedInject constructor(
     voiceMessagePlayerFactory: VoiceMessagePlayer.Factory,
     private val analyticsService: AnalyticsService,
-    private val timelineItemPresenterFactories: TimelineItemPresenterFactories,
+    private val timelineItemPresenterStates: TimelineItemPresenterStates,
     private val scope: CoroutineScope,
     @Assisted private val content: TimelineItemVoiceContent,
 ) : Presenter<VoiceMessageState> {
@@ -98,7 +98,7 @@ class VoiceMessagePresenter @AssistedInject constructor(
         }
 
         val playerState by player.state.collectAsState(VoiceMessagePlayer.State(isPlaying = false, isMyMedia = false, currentPosition = 0L))
-        val state: VoiceMessagePresenterState = timelineItemPresenterFactories.rememberPresenterState(eventId = content.eventId)
+        val state: VoiceMessagePresenterState = timelineItemPresenterStates.rememberPresenterState(eventId = content.eventId)
 
         val button by remember {
             derivedStateOf {
