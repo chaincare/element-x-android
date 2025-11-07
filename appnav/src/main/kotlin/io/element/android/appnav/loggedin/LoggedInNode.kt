@@ -36,8 +36,17 @@ class LoggedInNode @AssistedInject constructor(
     plugins = plugins
 ) {
 
+    interface Callback : Plugin {
+        fun onNavigationSelected(destination: NavigationDestination)
+    }
+
     @Composable
     override fun View(modifier: Modifier) {
+        loggedInPresenter.setNavigationCallback(object : LoggedInPresenter.NavigationCallback {
+            override fun onNavigationSelected(destination: NavigationDestination) {
+                plugins<Callback>().forEach { it.onNavigationSelected(destination) }
+            }
+        })
         val loggedInState = loggedInPresenter.present()
         LoggedInView(
             state = loggedInState,

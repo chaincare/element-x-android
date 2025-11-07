@@ -36,6 +36,16 @@ class LoggedInPresenter @Inject constructor(
     private val pushService: PushService,
 ) : Presenter<LoggedInState> {
 
+    interface NavigationCallback {
+        fun onNavigationSelected(destination: NavigationDestination)
+    }
+
+    private var navigationCallback: NavigationCallback? = null
+
+    fun setNavigationCallback(callback: NavigationCallback) {
+        navigationCallback = callback
+    }
+
     @Composable
     override fun present(): LoggedInState {
         LaunchedEffect(Unit) {
@@ -55,6 +65,10 @@ class LoggedInPresenter @Inject constructor(
         }
         return LoggedInState(
             showSyncSpinner = showSyncSpinner,
+            currentDestination = NavigationDestination.ROOMS,
+            onNavigationSelected = { destination ->
+                navigationCallback?.onNavigationSelected(destination)
+            }
         )
     }
 }

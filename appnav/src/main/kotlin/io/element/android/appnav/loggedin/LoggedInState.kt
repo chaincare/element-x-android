@@ -18,4 +18,6 @@ package io.element.android.appnav.loggedin
 
 data class LoggedInState(
     val showSyncSpinner: Boolean,
+    val currentDestination: NavigationDestination,
+    val onNavigationSelected: (NavigationDestination) -> Unit,
 )

@@ -27,23 +27,34 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.theme.components.Scaffold
 
 @Composable
 fun LoggedInView(
     state: LoggedInState,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-    ) {
-        SyncStateView(
+    Scaffold(
+        modifier = modifier.systemBarsPadding(),
+        bottomBar = {
+            BottomNavigationBar(
+                selectedDestination = state.currentDestination,
+                onDestinationSelected = state.onNavigationSelected
+            )
+        }
+    ) { paddingValues ->
+        Box(
             modifier = Modifier
-                .padding(top = 8.dp)
-                .align(Alignment.TopCenter),
-            isVisible = state.showSyncSpinner,
-        )
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            SyncStateView(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .align(Alignment.TopCenter),
+                isVisible = state.showSyncSpinner,
+            )
+        }
     }
 }
 

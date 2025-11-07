@@ -44,6 +44,7 @@ import io.element.android.anvilannotations.ContributesNode
 import io.element.android.appnav.loggedin.LoggedInNode
 import io.element.android.appnav.room.RoomFlowNode
 import io.element.android.appnav.room.RoomLoadedFlowNode
+import io.element.android.appnav.socialfeed.SocialFeedNode
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.ftue.api.FtueEntryPoint
 import io.element.android.features.ftue.api.state.FtueState
@@ -207,12 +208,30 @@ class LoggedInFlowNode @AssistedInject constructor(
 
         @Parcelize
         data object Ftue : NavTarget
+
+        @Parcelize
+        data object SocialFeed : NavTarget
     }
 
     override fun resolve(navTarget: NavTarget, buildContext: BuildContext): Node {
         return when (navTarget) {
             NavTarget.LoggedInPermanent -> {
-                createNode<LoggedInNode>(buildContext)
+                val callback = object : LoggedInNode.Callback {
+                    override fun onNavigationSelected(destination: io.element.android.appnav.loggedin.NavigationDestination) {
+                        when (destination) {
+                            io.element.android.appnav.loggedin.NavigationDestination.ROOMS -> {
+                                backstack.singleTop(NavTarget.RoomList)
+                            }
+                            io.element.android.appnav.loggedin.NavigationDestination.SOCIAL_FEED -> {
+                                backstack.singleTop(NavTarget.SocialFeed)
+                            }
+                            io.element.android.appnav.loggedin.NavigationDestination.SETTINGS -> {
+                                backstack.singleTop(NavTarget.Settings())
+                            }
+                        }
+                    }
+                }
+                createNode<LoggedInNode>(buildContext, plugins = listOf(callback))
             }
             NavTarget.LockPermanent -> {
                 lockScreenEntryPoint.nodeBuilder(this, buildContext)
@@ -332,6 +351,9 @@ class LoggedInFlowNode @AssistedInject constructor(
                         }
                     })
                     .build()
+            }
+            NavTarget.SocialFeed -> {
+                createNode<SocialFeedNode>(buildContext)
             }
         }
     }

@@ -29,6 +29,9 @@ open class LoggedInStateProvider : PreviewParameterProvider<LoggedInState> {
 
 fun aLoggedInState(
     showSyncSpinner: Boolean = true,
+    currentDestination: NavigationDestination = NavigationDestination.ROOMS,
 ) = LoggedInState(
     showSyncSpinner = showSyncSpinner,
+    currentDestination = currentDestination,
+    onNavigationSelected = {},
 )
